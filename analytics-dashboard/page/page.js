@@ -27,7 +27,8 @@
     web_worst: () => { const c = one('web_callouts'); return c && !!c.worst_page; },
     web_best: () => { const c = one('web_callouts'); return c && c.best_checkouts > 0; },
     pre_empty: () => { const r = preRows(); return r.status === 'loading' ? null : r.status === 'ok' && r.rows.length === 0; },
-    pre_error: () => { const r = preRows(); return r.status === 'loading' ? null : r.status !== 'ok'; },
+    // Also when the saved days loaded but the summary worked out from them did not.
+    pre_error: () => { const r = preRows(); const s = FF.read('pre_summary').status; return r.status === 'loading' ? null : r.status !== 'ok' || (s !== 'ok' && s !== 'loading'); },
     pre_some: () => { const r = preRows(); const s = one('pre_summary'); return r.status === 'loading' || !s ? null : s.days_saved > 0; },
     pre_none: () => { const r = preRows(); const s = one('pre_summary'); return r.status === 'loading' ? null : r.status === 'ok' && !!s && !s.days_saved; },
     pre_range_empty: () => { const r = preRows(); const s = one('pre_summary'); return r.status === 'ok' && r.rows.length > 0 && s && !s.days_saved; },
@@ -64,7 +65,7 @@
     for (const sel of all('.ff-range-select')) if (document.activeElement !== sel) sel.value = String(dash.params().days || 30);
   }
 
-  function show(id, link) {
+  function show(id, link, quiet) {
     active = id;
     for (const s of all('.ff-surface')) s.hidden = s.id !== id;
     for (const b of all('.ff-tab')) {
@@ -73,7 +74,7 @@
       b.tabIndex = on ? 0 : -1;
     }
     if (link) dash.setLink(id);
-    check();
+    if (!quiet) check();
   }
 
   for (const b of all('.ff-tab')) {
@@ -107,6 +108,11 @@
   window.addEventListener('beforeprint', () => { for (const s of all('.ff-surface')) s.hidden = false; });
   window.addEventListener('afterprint', () => show(active, false));
 
-  show(active, false);
-  dash.onData(check);
+  // Set the tab now, but read no data yet: the page's sources are still being listed while this script runs.
+  // The first check runs when the first data arrives, with a late fallback in case nothing on screen loads any.
+  show(active, false, true);
+  let started = false;
+  dash.onData(() => { if (started) check(); });
+  started = true;
+  setTimeout(check, 1500);
 })();
